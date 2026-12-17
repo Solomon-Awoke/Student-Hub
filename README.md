@@ -1,329 +1,129 @@
 # University Student Hub
 
-A full-stack web app for university students to collaborate in real time, share books/resources, and manage classroom discussions.
+One place for campus life: classroom chat, a shared textbook library, exam practice from past papers, calendars, and an AI study tutor that answers from the actual textbook.
+
+**Built by:** a student team. My part ([Solomon Awoke](https://soulluos.netlify.app)) was **Liqu AI**, the study tutor.
+
+<!-- Screenshots: add images to docs/screenshots/ and link them here.
+     Suggested: Liqu AI answering with a page citation, a classroom chat, the library, exam practice. -->
+
+## Why we built it
+
+It came from a problem we all had. Announcements got lost in Telegram, past papers got forwarded around randomly, and textbooks sat forgotten in someone's Drive. We started from a classmate's base and grew it into one app for all of that.
+
+## Liqu AI, the study tutor (my part)
+
+I didn't want a generic chatbot. When you're cramming, you need answers you can check. So Liqu AI only answers from the book you're studying, and tells you where the answer came from.
+
+How it works:
+
+1. **Read the book.** When a PDF is uploaded, the backend pulls out the text page by page. Scanned pages with no real text are read with Gemini instead.
+2. **Clean and split it.** Repeated headers and footers are removed, then the text is split into chunks that remember their chapter, section and page numbers.
+3. **Embed it.** Each chunk gets a Gemini text embedding and is stored in MongoDB.
+4. **Search two ways.** A question is matched by meaning (vector search, using MongoDB Atlas Vector Search when available, or a built-in cosine similarity fallback) and by exact keywords (MongoDB text search). The two scores are blended, then re-ranked so the top results don't all say the same thing.
+5. **Answer with sources.** The best chunks go to Gemini with strict rules to stay inside the book. The answer cites the chapter and page.
+
+Other details:
+
+- **Study modes:** quick answer, study notes, summary, exam prep with practice questions, and a simpler beginner explanation.
+- **Your own key:** students can add their own Gemini API key in their profile. It's stored encrypted with AES-256-GCM. If they don't add one, the server key is used.
+
+The code lives mostly in `backend/src/services/bookRagService.js`, `backend/src/utils/bookRagChunker.js`, `backend/src/services/embeddingService.js` and `backend/src/constants/studyBuddyPrompts.js`.
 
 ## Features
 
-- Authentication with local login and Google OAuth
-- Classroom creation and joining with chat support
-- Real-time messaging with Socket.IO (typing/read receipts/presence)
-- Library with searchable shared books
-- Book upload to AWS S3
-- Automatic PDF first-page cover thumbnail generation on upload
-- Profile page with activity stats and shared books
-- Password reset via email
+- **Accounts:** email and password with email verification, Google sign-in, password reset by email
+- **Classrooms:** create or join with a code, real-time chat with typing indicators, read receipts and online status, announcements, shared resources and assignments
+- **Library:** upload and share books (stored on AWS S3), automatic cover thumbnails from the first PDF page, reviews, comments and reading lists
+- **Exams:** upload past papers and Gemini pulls out the questions, then practice them and track your attempts. You can also build a private question bank and publish it
+- **Calendar and events:** a personal calendar plus campus events with comments and reviews
+- **Notifications and reports:** in-app notifications, and a way to report content
+- **Admin console:** manage users, students, instructors, departments and the library, review reports, and view logs and analytics
 
-## Tech Stack
+## Tech stack
 
-- Frontend: React, Vite, React Router, Tailwind CSS
-- Backend: Node.js, Express, Passport, Socket.IO
-- Database: MongoDB + Mongoose
-- Storage: AWS S3
-- Email: Nodemailer (Gmail SMTP)
+| Layer | Tools |
+| --- | --- |
+| Frontend | React 19, Vite, React Router, Tailwind CSS, DaisyUI, FullCalendar, Framer Motion |
+| Backend | Node.js, Express 5, Socket.IO |
+| Auth | Passport.js (local and Google OAuth), express-session, bcrypt |
+| Database | MongoDB with Mongoose, Atlas Vector Search |
+| AI | Google Gemini (answers, OCR, embeddings, exam extraction) |
+| Files | AWS S3, pdf.js, officeparser |
+| Email | Nodemailer (Gmail SMTP) |
 
-## Project Structure
+## Run it locally
 
-```text
-University-Student-Hub/
-├── frontend/   # React client
-├── backend/    # Express API + Socket server
-└── README.md
-```
-A full-stack web application for university students to collaborate, communicate, and share resources in real-time.
-
-## Overview
-
-University Student Hub is a collaborative platform that enables students to:
-- Create and join classroom groups
-- Chat in real-time with group members
-- Share announcements and resources
-- Access a shared library of books and materials
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-------------|
-| Frontend | React 19, React Router, Tailwind CSS, DaisyUI |
-| Backend | Node.js, Express 5 |
-| Database | MongoDB, Mongoose ODM |
-| Real-time | Socket.io |
-| Auth | Passport.js (Local + Google OAuth) |
-| Storage | AWS S3 |
-| Build | Vite |
-
-## Features
-
-- **Authentication**: Email/password registration and login
-- **Classrooms**: Create groups, invite members via code
-- **Real-time Chat**: Instant messaging within classrooms
-- **Announcements**: Post updates visible to all group members
-- **File Sharing**: Upload and share resources (images, documents)
-- **Presence**: See who's online in real-time
-- **Library**: Manage and access shared books/materials
-- **Administrator console** (`/admin`, `ADMIN_EMAILS`): Moderation UI for instructors/students (read-only locks) and library deletion; administrators bypass platform write restrictions when applied
-
-## Prerequisites
-
-- Node.js 20+
-- npm
-- MongoDB connection string
-- Google OAuth credentials (optional but recommended)
-- Gmail app password (for password reset emails)
-
-## Environment Variables
-
-Create `backend/.env`:
-
-```env
-PORT=5000
-NODE_ENV=development
-SESSION_SECRET=your_session_secret
-MONGODB_URL=mongodb://127.0.0.1:27017/university-student-hub
-
-# Must match where users load the SPA. Production must be your real HTTPS origin or links in signup/reset emails fail.
-FRONTEND_URL=http://localhost:5173
-
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
-
-# Gmail + App Password (2-Step Verification on). EMAIL_FROM improves the display name in inboxes.
-EMAIL_USER=university.students.hub.et1@gmail.com
-EMAIL_PASS=your_gmail_app_password
-EMAIL_FROM="University Student Hub <university.students.hub.et1@gmail.com>"
-
-AWS_REGION=your_aws_region
-AWS_BUCKET_NAME=your_s3_bucket_name
-AWS_ACCESS_KEY_ID=your_access_key_id
-AWS_SECRET_ACCESS_KEY=your_secret_access_key
-
-# Optional: comma-separated existing-user emails promoted to role admin on each server start (no auto-demotion)
-# ADMIN_EMAILS=admin@university.edu
-
-# Legacy (deprecated): if ADMIN_EMAILS is empty, STAFF_EMAILS is still read once with a startup warning
-# STAFF_EMAILS=legacy@university.edu
-```
-
-Optional (supported by code):
-
-- `MONGODB_URI` (alternative to `MONGODB_URL`)
-- `VITE_API_TARGET` in `frontend/.env` for Vite API proxy target
-- `ADMIN_EMAILS` — comma-separated user emails (lowercase) promoted to `role: admin` on each server start (users are not demoted when removed from this list)
-- `STAFF_EMAILS` — deprecated alias used only when `ADMIN_EMAILS` is unset
-- `ADMIN_REGISTRATION_SECRET` — invite key for `/admin/signup` when an administrator already exists
-
-One-time DB migration if you previously used role `staff` (before removing it from the schema):
+You need Node.js 20 or newer and a MongoDB database. To use uploads and Liqu AI you also need an S3 bucket and a Gemini API key.
 
 ```bash
-node backend/scripts/migrate-staff-to-admin.mjs
-```
+git clone https://github.com/Solomon-Awoke/Student-Hub.git
+cd Student-Hub
 
-(Run from the repository root; requires `MONGODB_URL` / `MONGODB_URI` in env.)
-
-Alternatively:
-
-```bash
-npm run migrate-staff-to-admin --prefix backend
-```
-
-## Installation
-
-From project root:
-
-```bash
 npm install --prefix backend
 npm install --prefix frontend
-```
 
-## Running Locally
-
-1. Start backend:
-
-```bash
-npm run dev --prefix backend
-```
-
-2. Start frontend (new terminal):
-
-```bash
-npm run dev --prefix frontend
-```
-
-3. Open:
-
-- Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:5000`
-
-## Build & Production
-
-From root:
-
-```bash
-npm run build
-npm start
-```
-
-This builds the frontend and starts the backend server, which also serves `frontend/dist` in production mode.
-
-## Main API Routes
-
-- Auth: `/api/auth`
-  - `POST /login`
-  - `GET /logout`
-  - `GET /google`
-  - `GET /google/callback`
-- Register: `/api/register`
-  - `POST /`
-- Profile: `/api/profile`
-  - `GET /`
-  - `GET /activity`
-  - `PUT /`
-  - `DELETE /`
-- Password reset:
-  - `POST /api/forgot-password`
-  - `POST /api/reset-password/:token`
-- Chats: `/api/chats`
-  - `POST /`
-  - `POST /join`
-  - `GET /`
-  - `GET/POST /:chatId/messages`
-- Presence:
-  - `GET /api/presence/online`
-- Upload:
-  - `POST /api/upload/profile`
-  - `POST /api/upload/file`
-- Books:
-  - `GET /api/books`
-  - `GET /api/books/:bookId`
-  - `POST /api/books`
-  - `PATCH /api/books/:bookId`
-  - `DELETE /api/books/:bookId`
-
-## Frontend Routes
-
-- `/` About/Landing (or Home for logged-in users)
-- `/login`, `/signup`
-- `/password/reset`, `/reset-password/:token`
-- `/classroom`
-- `/classroom/:chatId`
-- `/classroom/:chatId/announcements`
-- `/classroom/:chatId/resources`
-- `/library`
-- `/library/:bookId` (book detail page)
-- `/profile`
-
-## Notes
-
-- The upload middleware currently accepts `application/*` files for books.
-- PDF cover thumbnails are generated on upload when PDF rendering dependencies are available.
-- If cover generation fails, upload still succeeds and the app shows a fallback “No cover”.
-- Docker (for MongoDB)
-- npm or yarn
-## Quick Start
-
-### 1. Start MongoDB
-
-```bash
-docker run -d -p 27017:27017 --name universityhub-mongo \
-  -v mongo-data:/data/db mongo:9
-```
-
-### 2. Environment Variables
-
-Copy the example environment file and configure:
-
-```bash
 cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-Edit `.env` and fill in the required values.
-
-### 3. Install Dependencies
+Fill in `backend/.env` (see below), then start both servers in two terminals:
 
 ```bash
-# Backend
-cd backend && npm install
-
-# Frontend
-cd frontend && npm install
+npm run dev:backend   # API and sockets on http://localhost:3000
+npm run dev           # React app on http://localhost:5173
 ```
 
-### 4. Run the Application
+Or run `npm install` in the root once, then `npm run dev:full` to start both together.
+
+### Environment variables
+
+All values go in `backend/.env`. The full list with comments is in [`backend/.env.example`](backend/.env.example).
+
+| Name | Needed for |
+| --- | --- |
+| `PORT`, `NODE_ENV` | Server |
+| `SESSION_SECRET` | Sessions, and encrypting students' Gemini keys |
+| `MONGODB_URL` | Database |
+| `FRONTEND_URL` | CORS and links in emails |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | Google sign-in (optional) |
+| `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` | Verification and reset emails |
+| `AWS_REGION`, `AWS_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | File uploads |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_ID`, `GEMINI_EMBED_MODEL_ID` | Liqu AI and exam extraction |
+| `RAG_VECTOR_INDEX_NAME` | Atlas vector index name for Liqu AI |
+| `ADMIN_EMAILS`, `ADMIN_REGISTRATION_SECRET` | Making the first admins |
+
+`frontend/.env` only has `VITE_API_TARGET`, the backend address the dev server forwards API calls to.
+
+## Production build
 
 ```bash
-# Terminal 1 - Backend
-cd backend && npm run dev
-
-# Terminal 2 - Frontend
-cd frontend && npm run dev
+npm run build   # installs both apps and builds the frontend
+npm start       # starts the backend, which also serves frontend/dist
 ```
 
-Access the app at **http://localhost:5173**
+The `Procfile` and `heroku-postbuild` script let it deploy to Heroku as is.
 
-## Project Structure
+## Project structure
 
 ```
-university-student-hub/
-├── backend/
-│   └── src/
-│       ├── config/         # Configuration (DB, env, passport)
-│       ├── controllers/  # Request handlers
-│       ├── middlewares/   # Express middleware
-│       ├── models/       # Mongoose schemas
-│       ├── routes/       # API routes
-│       ├── services/     # Business logic
-│       ├── socket/      # Socket.io handlers
-│       └── server.js    # Entry point
-├── frontend/
-│   └── src/
-│       ├── components/  # Reusable UI components
-│       ├── contexts/    # React context providers
-│       ├── pages/       # Route pages
-│       └── App.jsx      # Main app component
-└── package.json         # Root scripts
+backend/src/
+  config/        env, database, passport, S3
+  controllers/   request handlers
+  models/        Mongoose schemas
+  routes/        API routes
+  services/      business logic, including Liqu AI (bookRagService.js)
+  socket/        Socket.IO handlers
+  utils/         helpers, including the RAG chunker and key encryption
+frontend/src/
+  pages/         app screens, including LiquAI.jsx and StudyBuddy.jsx
+  pages/admin/   admin console
+  components/    shared UI
 ```
 
-## API Endpoints
+## What I learned
 
-| Route | Description |
-|-------|-------------|
-| `POST /api/auth/login` | Login with credentials |
-| `POST /api/auth/logout` | Logout |
-| `POST /api/register` | Register new user |
-| `POST /api/chats` | Create new classroom |
-| `GET /api/chats` | List user's classrooms |
-| `POST /api/chats/:id/join` | Join classroom via code |
-| `GET /api/chats/:id/messages` | Get chat messages |
-| `POST /api/upload` | Upload file to S3 |
-| `GET /api/books` | List library books |
-
-## Real-time Events
-
-Socket.io events for chat functionality:
-- `joinChat` / `leaveChat` - Join/leave rooms
-- `sendMessage` - Send messages
-- `typing` / `stopTyping` - Typing indicators
-- `markAsRead` - Mark messages as read
-- `onlineUsers` / `userOnline` / `userOffline` - Presence
-
-## Deployment
-
-The app is configured for Heroku deployment:
-
-```bash
-# Create Heroku app
-heroku create university-student-hub
-
-# Set environment variables
-heroku config:set NODE_ENV=production
-heroku config:set MONGODB_URL=mongodb+srv://...
-heroku config:set SESSION_SECRET=...
-
-# Push to deploy
-git push heroku main
-```
-
-The `package.json` root script runs the Heroku postbuild hook to build the frontend.
+A cool demo and something people trust while studying are two very different things. Citations and staying inside the book mattered more than clever answers. And working in a big shared codebase taught me to respect other people's code.
 
 ## License
 
